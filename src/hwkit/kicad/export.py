@@ -1,4 +1,4 @@
-"""KiCad outputs with kicad-cli and InteractiveHtmlBom: PDFs, renders, manufacturing files, BOM, order files, ERC and DRC."""
+"""Export KiCad deliverables via kicad-cli and InteractiveHtmlBom: PDFs, renders, Gerbers, BOM, order CSVs, and ERC/DRC."""
 
 import csv
 import json
@@ -14,8 +14,8 @@ BOARD_PDF_LAYERS = ("F.SilkS", "B.SilkS", "F.Fab", "B.Fab")
 GERBER_LAYERS = ("F.Mask", "B.Mask", "F.Paste", "B.Paste", "F.SilkS", "B.SilkS", "Edge.Cuts")
 DIGIKEY_HEADER = ["Digi-Key Part Number", "Quantity", "Customer Reference"]
 STOCK_FILE = "stock.csv"
-# Board renders. Basic quality: high quality casts shadows on the transparent background.
-# The zoom keeps parts that extend past the board edge (connectors) in the image; crop_to_content() removes the empty border.
+# Board renders use basic quality (high quality casts unwanted shadows on transparent backgrounds)
+# and wide zoom so overhanging connectors stay in frame before crop_to_content() trims the border.
 RENDER_ARGS = ["--quality", "basic", "--zoom", "0.6", "--width", "2400", "--height", "1800"]
 RENDER_VIEWS = {"top": ["--side", "top"], "bottom": ["--side", "bottom"], "iso": ["--side", "top", "--rotate", "-40,0,30"]}
 RENDER_MARGIN = 20  # px
@@ -114,8 +114,7 @@ def erc_drc(lab, project, out_dir):
 
 
 def order_quantity(row, fields, boards):
-    """Order quantity of a BOM line: BOM quantity × boards, or the value N of the optional field role order_qty.
-    N = 0: part in stock, no order. N > 0: order max(N, BOM quantity × boards)."""
+    """Compute order quantity for a BOM line: qty * boards, or Order Qty override (0 = in stock, N = max(N, qty * boards))."""
     n = int(row["Qty"]) * boards
     name = fields.get("order_qty")
     v = row.get(name, "").strip() if name else ""
@@ -128,8 +127,7 @@ def order_quantity(row, fields, boards):
 
 
 def merge_by_part(rows, fields):
-    """Merge BOM lines with the same manufacturer and MPN (example: same connector with different values). Refs are joined, Qty is added.
-    The order_qty field must be equal or empty in the merged lines."""
+    """Merge non-DNP BOM rows sharing the same manufacturer and MPN, combining Refs and Qty."""
     merged = {}
     qty_name = fields.get("order_qty")
     for r in rows:
@@ -151,7 +149,7 @@ def merge_by_part(rows, fields):
 
 
 def distributor_pn(row, fields, role):
-    """Distributor part number of a BOM line (role digikey_pn or mouser_pn). The order files have no MPN column: with an MPN, the DigiKey upload selects a packaging variant itself (often tape and reel) or reports a duplicate MPN."""
+    """Return the distributor part number for a BOM row (order CSVs omit MPN so uploads don't auto-pick reels)."""
     v = row.get(fields[role], "").strip()
     if not v:
         raise ValueError(f"{row['Refs']}: field '{fields[role]}' is empty")
@@ -174,7 +172,7 @@ def read_stock(path):
 
 
 def write_order_against_stock(rows, fields, boards, out_dir):
-    """DigiKey upload file order-digikey-against-stock.csv from out_dir/stock.csv. Quantity: order_quantity minus the on-hand quantity; lines with a result of 0 or less are left out. Returns the list of written files: empty without a stock file."""
+    """Write order-digikey-against-stock.csv subtracting on-hand counts from stock.csv; returns [] if no stock.csv exists."""
     stock_csv = out_dir / STOCK_FILE
     if not stock_csv.exists():
         return []
@@ -191,8 +189,7 @@ def write_order_against_stock(rows, fields, boards, out_dir):
 
 
 def write_order_files(rows, fields, boards, out_dir):
-    """Upload files for the DigiKey and Mouser BOM tools, by distributor part number only (Mouser upload not tested). DNP lines and lines with order quantity 0 are left out. Lines with the same part are merged (see merge_by_part). Quantity: see order_quantity. No field contains a comma.
-    With a stock file in out_dir, also the DigiKey file against stock (see write_order_against_stock)."""
+    """Write DigiKey and Mouser upload CSVs (using distributor PNs only, skipping DNP and zero-order lines), plus the shortfall CSV if stock.csv exists."""
     rows = merge_by_part(rows, fields)
     vendors = {
         "digikey": (

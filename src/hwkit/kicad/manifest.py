@@ -1,6 +1,6 @@
-"""Source manifest of the outputs: SHA-256 of each source file, the hwkit version and the number of boards.
+"""Track output freshness via SHA-256 hashes of KiCad source files, hwkit version, and board count.
 
-The outputs are up to date if the manifest equals the manifest of the current sources. The outputs themselves are not hashed: kicad-cli writes time stamps into them.
+Outputs themselves are not hashed because kicad-cli embeds timestamps in them.
 """
 
 import hashlib

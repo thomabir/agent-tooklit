@@ -1,4 +1,4 @@
-"""Project setup by text edits: title blocks, file names, process rules, library parts from LCSC."""
+"""KiCad project setup helpers: title blocks, renaming, fab design rules, and LCSC part import."""
 
 import base64
 import hashlib
@@ -75,8 +75,11 @@ CANARY_RULE = '\n(rule "hwkit canary"\n\t(layer "?.Silkscreen")\n\t(constraint t
 
 
 def rules_load(lab, pcb, dru, work):
-    """True if KiCad loads the rules file. KiCad ignores a rules file with a syntax error without a message.
-    Test: DRC of a copy of the board with a test text and a test rule that the text violates."""
+    """Return True if KiCad actually loads the .kicad_dru file.
+
+    KiCad silently ignores custom rules files with syntax errors, so this runs DRC on a temporary copy
+    containing a canary text element and a canary rule that must trigger a violation.
+    """
     work = Path(work)
     work.mkdir(parents=True, exist_ok=True)
     board = Path(pcb).read_text().rstrip()
@@ -116,8 +119,7 @@ def _ensure_lib_table(path, kind, uri):
 
 
 def import_lcsc(pro, lcsc_id, overwrite=False):
-    """Symbol, footprint and 3D model of an LCSC part into the project library lib/parts.* with easyeda2kicad (pinned version, run with uvx).
-    The STEP model is embedded in the footprint, so the board carries it. Returns the command output."""
+    """Import symbol, footprint, and 3D model for an LCSC part into lib/parts.* using easyeda2kicad, embedding the STEP in the footprint."""
     kicad_dir = Path(pro).resolve().parent
     lib = kicad_dir / "lib"
     lib.mkdir(exist_ok=True)
@@ -143,7 +145,7 @@ _MODEL_PATH = re.compile(r'\(model "\$\{KIPRJMOD\}/lib/[^"/]+\.3dshapes/([^"/]+)
 
 
 def embedded_files_node(name, data, file_type="model"):
-    """KiCad (embedded_files ...) node: zstd (level 15), base64 in lines of 76 characters between "|", SHA-256 of the data as checksum (KiCad reads 64-character checksums as SHA-256)."""
+    """Build a KiCad (embedded_files ...) S-expression node using zstd level 15, base64, and a SHA-256 checksum."""
     encoded = base64.b64encode(zstandard.ZstdCompressor(level=15).compress(data)).decode()
     lines = [encoded[i : i + 76] for i in range(0, len(encoded), 76)]
     body = "\n".join(("|" if i == 0 else " ") + line + ("|" if i == len(lines) - 1 else "") for i, line in enumerate(lines))

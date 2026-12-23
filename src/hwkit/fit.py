@@ -1,4 +1,4 @@
-"""Interference check of case parts against a KiCad STEP export, assembled and along vertical assembly paths."""
+"""Check interference between enclosure parts and a KiCad STEP export (assembled and along vertical assembly paths)."""
 
 import cadquery as cq
 from OCP.STEPCAFControl import STEPCAFControl_Reader
@@ -13,7 +13,10 @@ PATH_STEPS = (0.5, 2, 4, 6, 8, 12, 16, 20, 30)  # mm
 
 
 def kicad_rotated_frame(pcb_w, pcb_t, origin=(100.0, -100.0)):
-    """Transform: KiCad STEP frame -> case frame rotated 180° about z (x right seen from the front, y to the rear). origin = front-left PCB corner in the STEP top view."""
+    """Transform from the KiCad STEP frame to the case frame (rotated 180° about Z: +X right from front, +Y rear).
+
+    origin is the front-left PCB corner in the KiCad STEP top view.
+    """
 
     def transform(shape):
         return shape.rotate(cq.Vector(0, 0, 0), cq.Vector(0, 0, 1), 180).translate(cq.Vector(pcb_w + origin[0], origin[1], -pcb_t))
@@ -22,7 +25,7 @@ def kicad_rotated_frame(pcb_w, pcb_t, origin=(100.0, -100.0)):
 
 
 def load_step_components(path, transform=lambda s: s):
-    """{reference: Shape} of the top-level components of a KiCad STEP. The board itself is "PCB"."""
+    """Return {reference: Shape} for top-level components in a KiCad STEP file (the board itself is keyed as 'PCB')."""
     doc = TDocStd_Document(TCollection_ExtendedString("pcb"))
     reader = STEPCAFControl_Reader()
     reader.SetNameMode(True)
@@ -48,11 +51,11 @@ def _overlap(a, b):
 
 
 def report(base, lid, pcb, flexing=None, latches=None, latch_margin=0.0, preloaded=None):
-    """Print interference: assembled, PCB path into base, lid path onto base, latch clearance. flexing: lid features allowed to touch the base on the path (snap hooks).
+    """Print an interference report (assembled, PCB drop-in path, lid drop-in path, and latch clearance) and return unexpected hits.
 
-    latches: lid hooks with a 90° retention face. With the lid latch_margin above its seat, they must not touch the base. Printed stop and latch surfaces move by up to half a layer each, so latch_margin >= 2 × layer height.
-    preloaded: lid features that overlap the base in the assembled state by design (preloaded 45° hooks), shown as expected. The lid must be in its seat, for example on the PCB.
-    Returns the list of unexpected interferences.
+    flexing: lid features allowed to contact the base along the assembly path (e.g., snap hooks).
+    latches: 90° lid hooks that must clear the base when the lid is raised by latch_margin (>= 2 × layer height).
+    preloaded: lid features intentionally overlapping the base when seated (e.g., 45° preloaded hooks), reported as expected.
     """
     if latch_margin < 0:
         raise ValueError("latch_margin must be >= 0")

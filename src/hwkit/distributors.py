@@ -1,6 +1,6 @@
-"""Distributor part lookup by manufacturer and MPN: DigiKey Product Information API v4, Mouser Search API v1.
+"""Distributor part lookup via DigiKey Product Information API v4 and Mouser Search API v1.
 
-Credentials: file credentials_path() (TOML, sections [digikey] client_id, client_secret, optional sandbox = true, and [mouser] api_key). The environment variables in ENV override the file values.
+Reads credentials from ~/.config/hwkit/credentials.toml (override with HWKIT_CREDENTIALS or env vars in ENV).
 """
 
 import json
@@ -29,7 +29,7 @@ def credentials_path():
 
 
 def load_credentials():
-    """{section: {key: value}} from the credentials file and the environment."""
+    """Return {section: {key: value}} loaded from the credentials file and environment overrides."""
     path = credentials_path()
     creds = tomllib.loads(path.read_text()) if path.exists() else {}
     for (section, key), var in ENV.items():
@@ -51,7 +51,7 @@ class Offer:
     datasheet: str = ""
 
     def price_at(self, quantity):
-        """Unit price at an order quantity, or None if the quantity is below the first price break."""
+        """Return the unit price at the given quantity, or None if below the first price break."""
         prices = [p for q, p in self.breaks if q <= quantity]
         return prices[-1] if prices else None
 
@@ -61,13 +61,13 @@ class Offer:
 
 
 class Distributor:
-    """A distributor that finds an offer for a manufacturer part. roles: {schematic field role: Offer attribute}."""
+    """Base class for distributor lookups. Subclasses map schematic field roles to Offer attributes in `roles`."""
 
     name = ""
     roles: ClassVar[dict] = {}
 
     def lookup(self, manufacturer, mpn, part_number=None):
-        """Returns (offer or None, note). part_number: distributor part number that selects the packaging variant."""
+        """Look up a part and return (Offer or None, status_note). Pass part_number to select a specific packaging variant."""
         raise NotImplementedError
 
 
@@ -81,13 +81,13 @@ def _request(url, data=None, headers=None):
 
 
 def _same_manufacturer(schematic_name, distributor_name):
-    """True if the first word of the schematic manufacturer is in the distributor manufacturer name (example: 'Amphenol' and 'Amphenol ICC (Commercial Products)')."""
+    """Return True if the first word of the schematic manufacturer appears in the distributor's manufacturer name."""
     words = schematic_name.lower().split()
     return bool(words) and words[0] in distributor_name.lower()
 
 
 def _link(url):
-    """Link with a scheme. The APIs give some links without one (example: '//mm.digikey.com/...')."""
+    """Ensure a URL has an https: scheme (some APIs return protocol-relative '//...' URLs)."""
     url = (url or "").strip()
     return "https:" + url if url.startswith("//") else url
 
@@ -129,7 +129,7 @@ class DigiKey(Distributor):
 
     @staticmethod
     def _variation(product, part_number=None):
-        """Packaging variation: the one with part_number, else for small quantities: no full reel, lowest minimum order quantity, then most stock."""
+        """Pick the matching part_number variation, or the best non-reel option (lowest MOQ, then highest stock)."""
         variations = product.get("ProductVariations") or []
         if part_number:
             return next((v for v in variations if v["DigiKeyProductNumber"] == part_number), None)
@@ -204,7 +204,7 @@ class Mouser(Distributor):
 
 
 def configured(lab):
-    """Distributors with credentials, in order of preference. Returns (distributors, notes about the missing ones)."""
+    """Return (distributors, notes) for all distributors with configured credentials, in priority order."""
     creds, cfg = load_credentials(), lab["distributors"]
     found, notes = [], []
     dk = creds.get("digikey", {})

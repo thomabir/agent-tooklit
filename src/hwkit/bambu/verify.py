@@ -1,7 +1,4 @@
-"""Full verification of a Bambu print project with inlaid labels: project check, project-mode slice, G-code settings, filament order, coverage.
-
-The result is a "slice verified" state, not a print result. See skills/bambu-print-prep/SKILL.md.
-"""
+"""End-to-end verification of a Bambu 3MF project with inlaid labels (project checks, slicing, G-code headers, filament order, coverage, and speed limits)."""
 
 import json
 import zipfile
@@ -18,7 +15,7 @@ FEED_RATE_TOLERANCE = 0.5  # mm/s, G-code feed rates are rounded to mm/min
 
 
 def verify(project, labels_stl, body_stl, out_dir, lab, label_filament=2, body_filament=1):
-    """Print a report. Returns the list of issues (empty = all criteria met)."""
+    """Run all slice verification checks, print a summary report, and return a list of issues (empty if passing)."""
     out_dir = Path(out_dir)
     lines, issues = checks.check_project(project, plate_first_layer=f"{label_filament} {body_filament}")
     print("\n".join(lines))

@@ -1,4 +1,4 @@
-"""Bambu Studio project 3MF writer. Format: see skills/bambu-print-prep/SKILL.md."""
+"""Write Bambu Studio 3MF print projects with multi-material objects, height-range modifiers, and per-layer G-code."""
 
 import json
 import math
@@ -18,7 +18,7 @@ HEAD = f'<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:la
 
 
 def indexed_mesh(shape, tolerance=0.01, angular_tolerance=0.1):
-    """(vertices, triangles) with one vertex per position. tessellate() gives each face its own vertices, and the slicer then "repairs" the mesh as open."""
+    """Return (vertices, triangles) with deduplicated vertices so the slicer treats the mesh as watertight."""
     verts, tris = shape.tessellate(tolerance, angular_tolerance)
     index, unique, remap = {}, [], []
     for v in verts:
@@ -32,7 +32,7 @@ def indexed_mesh(shape, tolerance=0.01, angular_tolerance=0.1):
 
 
 def label_first_plate_settings(label_depth, project_settings, label_filament, body_filament):
-    """Plate settings: on each layer with labels, the label filament prints first. The default order minimises filament changes and prints the body first."""
+    """Return plate settings that force the label filament to print before the body on every inlay layer."""
     layers = label_layers(label_depth, project_settings)
     order = f"{label_filament} {body_filament}"
     settings = {"first_layer_print_sequence": order}  # space-separated; "2,1" has no effect
@@ -49,11 +49,11 @@ def label_layers(label_depth, project_settings):
 
 
 def slow_label_layers(label_depth, project_settings, speed=LABEL_LAYER_SPEED, acceleration=LABEL_LAYER_ACCELERATION):
-    """(project settings, layer range, layer G-code) that print all layers with labels at speed (mm/s) and acceleration (mm/s²). Narrow label strokes on fast layers lift from the plate or are pulled across corners.
+    """Return (project_settings, layer_range, layer_gcode) to print label layers at reduced speed and acceleration.
 
-    Speed on layer 1: initial layer speeds in the project settings. The changed keys go into different_settings_to_system[0] (process), because the GUI applies only the keys in this list.
-    Speed on the other layers: a height range modifier with region speeds, for the "layer_ranges" of each object in write_project(). Overhang speeds are included, because edge fillets on the plate face overhang.
-    Acceleration: a height range modifier cannot change it. The layer G-code (for write_project(layer_gcode=...)) sets the machine limit M201 at layer 1 and the limit of the template after the layers with labels. The firmware limits the M204 of each feature to M201.
+    Layer 1 uses initial-layer speed settings (added to different_settings_to_system for GUI compatibility).
+    Upper label layers use a height-range modifier (including overhang speeds for bottom fillets).
+    Acceleration is capped via M201 custom layer G-code at layer 1 and restored after the label layers.
     """
     keys = ("initial_layer_speed", "initial_layer_infill_speed")
     settings = project_settings | {key: [f"{speed:g}"] * len(project_settings[key]) for key in keys}
@@ -96,11 +96,10 @@ def _layer_ranges_xml(objects, project_settings):
 
 
 def write_project(path, objects, plate_settings, project_settings, layer_gcode=None):
-    """Write a Bambu Studio project 3MF with all objects on plate 1.
+    """Write a Bambu Studio 3MF project with all objects placed on plate 1.
 
-    objects: list of {"name", "parts": [(part name, cq.Shape in print orientation, filament number)], "settings": {key: value}, "center": (x, y) on the plate, "layer_ranges": [(z0, z1, {key: value})] (optional)}.
-    project_settings: dict from a template made by hwkit.bambu.presets.make_template().
-    layer_gcode: [(top_z of the layer, G-code)] at the start of a layer (optional).
+    Each item in objects is a dict with keys: name, parts [(name, cq.Shape, filament)], settings, center (x, y),
+    and optional layer_ranges [(z0, z1, options)].
     """
 
     def uid(tag):

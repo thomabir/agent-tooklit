@@ -1,10 +1,7 @@
-"""Flat Bambu presets for the command line, and the project settings template.
+"""Flatten Bambu Studio presets for CLI slicing and build the 3MF project settings template.
 
-- The command line does not resolve the "inherits" chain of a preset: flatten() merges it.
-- Start G-code and other long values are in "<preset> template <key>.json" files outside the "inherits" chain: load_preset() applies them.
-- A project 3MF needs Metadata/project_settings.config with one list entry per filament for all per-filament keys and an n × n flush matrix, else the command line stops (segmentation fault, "Failed slicing").
-- The GUI applies only the project keys listed in different_settings_to_system over the system preset: make_template() lists each key of lab.process.choices.
-- Preset arguments on the command line replace the project settings: verify in project mode (slice_file() without profiles_dir).
+The Bambu CLI does not resolve preset `inherits` chains or sibling `<name> template <key>.json` files,
+and requires per-filament lists plus an n x n flush matrix in project_settings.config.
 """
 
 import glob
@@ -19,7 +16,7 @@ PER_FILAMENT_EXTRA_KEYS = ("default_filament_colour", "pre_start_fan_time")  # p
 
 
 def load_preset(lab, kind, name):
-    """Preset merged with its "inherits" parents, plus the "<name> template <key>.json" files of each preset in the chain (child wins)."""
+    """Load a preset merged with its parent `inherits` chain and sibling `<name> template *.json` files."""
     root = Path(lab["tools"]["bambu_profiles"]) / kind
     data = json.loads((root / f"{name}.json").read_text())
     if "inherits" in data:
@@ -56,13 +53,10 @@ def _cube_stl(path, size=10.0):
 
 
 def make_template(lab, profiles_dir, work_dir):
-    """Project settings dict for hwkit.bambu.project.write_project().
+    """Generate the project_settings dict for write_project() by slicing a dummy cube with the flattened presets.
 
-    1. Slice a cube with the flat presets; take Metadata/project_settings.config from sliced.3mf.
-    2. Make every per-filament list one entry per filament (the export has single entries).
-    3. Flush matrix n x n, vector 2 n.
-    4. Apply lab["process"]["choices"]; enter preset keys in different_settings_to_system, else the GUI uses the system value.
-    5. Check that all *_gcode keys equal machine.json.
+    Expands per-filament lists to match the lab's filament count, fills the flush matrix, applies lab.process.choices
+    (recording them in different_settings_to_system so the GUI respects them), and checks that *_gcode keys match machine.json.
     """
     work_dir = Path(work_dir)
     work_dir.mkdir(parents=True, exist_ok=True)

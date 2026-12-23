@@ -1,4 +1,4 @@
-"""Checks of a Bambu project 3MF and of the settings in a G-code header."""
+"""Validate Bambu Studio 3MF project settings and sliced G-code headers."""
 
 import json
 import re
@@ -16,7 +16,7 @@ def _meta(el):
 
 
 def read_objects(z):
-    """{object id: {"meta": {...}, "parts": [{...}]}} from Metadata/model_settings.config."""
+    """Return {object_id: {'meta': {...}, 'parts': [...]}} parsed from Metadata/model_settings.config."""
     root = ET.fromstring(z.read("Metadata/model_settings.config"))
     return {o.get("id"): {"meta": _meta(o), "parts": [_meta(p) for p in o.iter("part")]} for o in root.iter("object")}
 
@@ -27,7 +27,7 @@ def inlay_objects(objects):
 
 
 def check_project(path, plate_first_layer=None):
-    """(report lines, issues). Issues: inlay object without INLAY_OBJECT_SETTINGS, no inlay object, wrong first_layer_print_sequence."""
+    """Check 3MF objects, filaments, per-object inlay settings, and plate print sequence. Returns (lines, issues)."""
     z = zipfile.ZipFile(path)
     project = json.loads(z.read("Metadata/project_settings.config"))
     objects = read_objects(z)
@@ -83,7 +83,7 @@ def _header(gcode):
 
 
 def check_gcode_settings(gcode, project_path, extra_keys=()):
-    """(report lines, issues): G-code header values of the keys in different_settings_to_system and extra_keys against the project values."""
+    """Compare G-code header values against project settings for all keys in different_settings_to_system and extra_keys."""
     project = json.loads(zipfile.ZipFile(project_path).read("Metadata/project_settings.config"))
     keys = {k for entry in project.get("different_settings_to_system", []) for k in entry.split(";") if k} | set(extra_keys)
     header = _header(gcode)

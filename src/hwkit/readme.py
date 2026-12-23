@@ -1,7 +1,7 @@
-"""Project README: section check and generated blocks.
+"""Project README validation and generated block updates.
 
-Each section holds content, "TODO", or "N/A: <reason>". Guidance text is in HTML comments, which do not count as content.
-Generated blocks are between "<!-- BEGIN generated: <name> -->" and "<!-- END generated: <name> -->".
+Every required section must contain content, "TODO", or "N/A: <reason>" (HTML comments are ignored).
+Generated blocks are delimited by "<!-- BEGIN generated: <name> -->" and "<!-- END generated: <name> -->".
 """
 
 import re
@@ -47,7 +47,7 @@ def title(text):
 
 
 def sections(text):
-    """{(h2, h3 or None): (body, has subsections)}. body: text up to the next heading, without HTML comments. Generated blocks count as content."""
+    """Return {(h2, h3_or_None): (body, has_subsections)}, stripping HTML comments while treating generated blocks as content."""
     found, h2, path, body = {}, None, None, []
     lines = _COMMENT.sub(lambda m: "GENERATED" if m.group(0).startswith("<!-- BEGIN generated:") else "", text).splitlines()
 
@@ -76,7 +76,7 @@ def sections(text):
 
 
 def state(body, has_subsections):
-    """'todo', 'na', 'content', 'empty' (no body, but subsections), or 'missing content'."""
+    """Return 'todo', 'na', 'content', 'empty' (container with subsections), or 'missing content'."""
     lines = [line.strip() for line in body.splitlines()]
     if "TODO" in lines:
         return "todo"
@@ -88,7 +88,7 @@ def state(body, has_subsections):
 
 
 def check(text, release=False, expected_title=None):
-    """Returns (lines, issues). release: TODO is an issue, else a note."""
+    """Validate README title and required sections. If release=True, TODOs are reported as issues instead of notes."""
     lines, issues = [], []
     found = sections(text)
     t = title(text)
@@ -123,7 +123,7 @@ def blocks(text):
 
 
 def update(text, contents):
-    """Replace the content of the generated blocks. contents: {name: text}. Returns (new text, names without a block)."""
+    """Replace generated block contents from {name: text} and return (updated_text, missing_block_names)."""
     present = blocks(text)
     missing = [n for n in contents if n not in present]
 

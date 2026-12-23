@@ -1,6 +1,7 @@
-"""Output files with an overwrite guard.
+"""Overwrite guard for generated output files.
 
-Each written file gets its SHA-256 in <out_dir>/manifest.json. A file that changed afterwards (for example saved in Bambu Studio) stops write_all() before anything is written.
+Stores a SHA-256 hash of each written file in <out_dir>/manifest.json and aborts write_all()
+if any file was modified externally (for example, saved in Bambu Studio).
 """
 
 import hashlib
@@ -29,7 +30,7 @@ class OutputGuard:
         self.manifest.write_text(json.dumps(self.hashes, indent=1, sort_keys=True) + "\n")
 
     def write_all(self, writers):
-        """writers: {file name: function(path)}. Check all files first, then write each and record its hash."""
+        """Check all target files for external edits, then write each one and update its hash."""
         self.out_dir.mkdir(parents=True, exist_ok=True)
         for name in writers:
             self.check(name)

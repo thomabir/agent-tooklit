@@ -1,4 +1,4 @@
-"""Lessons file: general design principles, one top-level bullet ("- ") per entry, at most MAX_ENTRIES."""
+"""Check that lessons.md stays within the MAX_ENTRIES bullet limit."""
 
 MAX_ENTRIES = 100
 

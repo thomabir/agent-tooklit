@@ -1,7 +1,4 @@
-"""Price cache: distributor price breaks per part in a CSV file, so that a README update needs no network.
-
-One row per price break: manufacturer, mpn, distributor, part_number, quantity, unit_price, currency, date.
-"""
+"""Local CSV cache of distributor price breaks so README updates work offline."""
 
 import csv
 import datetime
@@ -11,7 +8,7 @@ COLUMNS = ("manufacturer", "mpn", "distributor", "part_number", "quantity", "uni
 
 
 def fetch(distributors, parts, today=None):
-    """parts: [(manufacturer, mpn, {distributor name: part number or ""})]. Returns (rows, issues)."""
+    """Fetch price breaks for [(manufacturer, mpn, {distributor: part_number})] and return (rows, issues)."""
     today = today or datetime.date.today().isoformat()
     rows, issues = [], []
     for manufacturer, mpn, part_numbers in parts:
@@ -41,7 +38,7 @@ def write(path, rows):
 
 
 class Prices:
-    """Price lookup from a cache file. preference: distributor names, first = preferred."""
+    """Price lookup backed by a cached CSV file, checking distributors in `preference` order."""
 
     def __init__(self, path, preference=("digikey", "mouser")):
         self.preference = preference
@@ -58,7 +55,7 @@ class Prices:
             b.sort()
 
     def unit_price(self, manufacturer, mpn, quantity):
-        """(unit price, currency, distributor) at an order quantity from the first distributor in preference with a price, or None."""
+        """Return (unit_price, currency, distributor) for the given quantity from the first preferred distributor with a price, or None."""
         for d in self.preference:
             prices = [p for q, p in self.breaks.get((manufacturer, mpn, d), []) if q <= quantity]
             if prices:

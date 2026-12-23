@@ -6,11 +6,10 @@ from pathlib import Path
 
 
 def slice_file(input_path, out_dir, lab, profiles_dir=None, process_json=None):
-    """Slice a 3MF or STL. Output: <out_dir>/plate_1.gcode, sliced.3mf, log.txt.
+    """Slice a 3MF or STL with Bambu Studio CLI, writing plate_1.gcode, sliced.3mf, and log.txt to out_dir.
 
-    profiles_dir None: project mode, the slicer uses only the settings in the project 3MF (as the GUI).
-    profiles_dir given: flat presets from hwkit.bambu.presets.flatten(); they replace the project settings. process_json replaces the process preset.
-    Returns {"exit_status", "return_code", "message", "log"}.
+    When profiles_dir is None, slices in project mode using only the settings embedded in the 3MF (matching the GUI).
+    When profiles_dir is given, loads flattened presets from presets.flatten() (overriding project settings).
     """
     input_path = Path(input_path).resolve()
     out_dir = Path(out_dir).resolve()

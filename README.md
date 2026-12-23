@@ -1,43 +1,43 @@
 # agent-toolkit
 
 > [!WARNING]
-> **This repo is heavily vibecoded -- Use with care**
+> **Heavily vibecoded — use with care.**
 
-Reusable processes for hardware projects, for use by a human and an LLM agent.
+Reusable hardware-project tooling and workflows for humans and coding agents.
 
-| Path | Content |
+| Path | Contents |
 | :--- | :--- |
-| `src/hwkit/` | Python package and command line `hwkit` |
-| `skills/` | Claude Code skills: procedures and acceptance criteria |
-| `lessons.md` | General design principles, at most 100 |
-| `lessons-archive.md` | Removed and older lessons |
-| `lab/profile.toml` | Lab equipment and defaults |
-| `src/hwkit/fab/` | PCB process rules (`.kicad_dru`) |
-| `AGENTS.md` | Entry point for agents other than Claude Code |
-| `tests/` | Tests |
+| `src/hwkit/` | Python library and `hwkit` CLI |
+| `skills/` | Agent playbooks (`SKILL.md`) for common workflows |
+| `install-skills.sh` | Symlinks `skills/` into local agent skill directories |
+| `lessons.md` | General design principles (max 100 entries) |
+| `lessons-archive.md` | Archived and removed lessons |
+| `lab/profile.toml` | Local lab equipment paths and print/KiCad defaults |
+| `src/hwkit/fab/` | PCB manufacturer design rules (`.kicad_dru`) |
+| `AGENTS.md` | Entry point for coding agents (`CLAUDE.md` points here) |
+| `tests/` | Unit and reference tests |
 
 ## Install
 
-Claude Code plugin (skills):
-
-```
-/plugin marketplace add thomabir/agent-tooklit
-/plugin install agent-toolkit@thomabir
-```
-
-Other agents: see `AGENTS.md`.
-
-Python package in a project (pin a tag):
+Link the skills for your coding agents (defaults to `~/.agents/skills`, `~/.claude/skills`, and `~/.gemini/antigravity/skills`, or pass custom directories):
 
 ```sh
-uv add "hwkit @ git+https://github.com/thomabir/agent-tooklit@v0.7.4"
+./install-skills.sh
 ```
 
-KiCad projects: start from the project template [`kicad-project-template`](https://github.com/thomabir/kicad-project-template) (`~/code/kicad-project-template`). Its Makefile calls `hwkit` (`make help`).
+In a hardware project, you can also add a short `AGENTS.md` pointing to `~/code/agent-toolkit/AGENTS.md` so any agent can follow the workflows even without native skill discovery.
+
+Install the Python package in a project (pin a tag):
+
+```sh
+uv add "hwkit @ git+https://github.com/thomabir/agent-tooklit@v0.8.0"
+```
+
+For KiCad projects, start from [`kicad-project-template`](https://github.com/thomabir/kicad-project-template) (`~/code/kicad-project-template`). Its `Makefile` wraps `hwkit` (`make help`).
 
 ## Example
 
-Plate with inlaid label → Bambu project → slice verification. Full script: `examples/inlay_lid.py`.
+Generate a plate with an inlaid label, package it as a Bambu Studio project, and verify the sliced G-code (full script: `examples/inlay_lid.py`):
 
 ```python
 from hwkit import lab, labels
@@ -49,12 +49,15 @@ LAB = lab.load()
 RULES = labels.InlayRules(nozzle_d=LAB["printer"]["nozzle_d"])
 plate = cq.Workplane().box(40, 30, 3).translate((0, 0, 1.5))
 label = labels.text("OUT", 7.0, 0, 0, 3.0, RULES, LAB["tools"]["label_font"])
-labels.check_label("OUT", label, RULES, (-18, 18, -13, 13))   # ValueError if not printable
+labels.check_label("OUT", label, RULES, (-18, 18, -13, 13))  # raises ValueError if unprintable
 plate = plate.cut(label)
-# flip both to print orientation, then:
-write_project(path, [{"name": "lid", "parts": [("lid", plate_p, 1), ("labels", label_p, 2)],
-                      "settings": INLAY_OBJECT_SETTINGS, "center": (128, 128)}],
-              label_first_plate_settings(RULES.depth, template, 2, 1), template)
+# Flip both to print orientation, then write the 3MF project:
+write_project(
+    path,
+    [{"name": "lid", "parts": [("lid", plate_p, 1), ("labels", label_p, 2)], "settings": INLAY_OBJECT_SETTINGS, "center": (128, 128)}],
+    label_first_plate_settings(RULES.depth, template, 2, 1),
+    template,
+)
 ```
 
 ```sh
@@ -64,9 +67,7 @@ uv run python examples/inlay_lid.py
 uv run hwkit bambu verify build/example/out/lid.3mf --labels build/example/out/labels.stl --body build/example/out/lid.stl --out build/example/verify
 ```
 
-Expected last line: `slice verified: all criteria met`. Coverage plot: `build/example/verify/coverage.png`.
-
-Agent use: ask Claude Code for "a case for this KiCad board" or "prepare the print"; the plugin loads the matching skill.
+The final line should read `slice verified: all criteria met`, with a coverage plot saved to `build/example/verify/coverage.png`.
 
 ## Commands
 
@@ -74,7 +75,7 @@ Agent use: ask Claude Code for "a case for this KiCad board" or "prepare the pri
 hwkit lab show
 hwkit kicad init|fab-rules|import-part|check|outputs|order-files|fill-distributors|prices ...
 hwkit readme update|check README.md --project <project.kicad_pro> --prices <prices.csv> --boards <n>
-hwkit partsbox stock|project <project.kicad_pro>   # stock --out <bom folder>: stock.csv, order-digikey-against-stock.csv
+hwkit partsbox stock|project <project.kicad_pro>   # --out <bom dir> writes stock.csv and order-digikey-against-stock.csv
 hwkit lessons check lessons.md
 hwkit bambu flatten --out build/bambu-profiles
 hwkit bambu template --profiles build/bambu-profiles --out bambu-project-settings.json
@@ -85,9 +86,9 @@ hwkit bambu slice|check-project|check-gcode ...
 ## Tests
 
 ```sh
-uv run --group dev pytest                    # unit tests
-sh tests/reference_check.sh <project folder>               # flatten, template, verify against a reference project
-uv run python tests/reference_render.py <project folder>   # render of a reference project
+uv run --group dev pytest                                # unit tests
+sh tests/reference_check.sh <project folder>             # flatten, template, and verify a reference project
+uv run python tests/reference_render.py <project folder> # render a reference project
 ```
 
-Reference check pass: template identical to the reference template, "slice verified: all criteria met". Run it after a Bambu Studio update.
+Run the reference check after updating Bambu Studio; it passes when the generated template matches the reference and verification prints `slice verified: all criteria met`.

@@ -1,6 +1,6 @@
-"""S-expression reader for KiCad files (.kicad_sch, .kicad_pcb).
+"""Minimal S-expression parser for KiCad schematic and PCB files.
 
-A node is a list: [head, arg, ...]. Strings in quotes and bare atoms are both str; numbers stay str (use float()).
+Each node is parsed as [head, arg, ...]. Both quoted strings and bare atoms remain str.
 """
 
 import re

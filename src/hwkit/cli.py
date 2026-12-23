@@ -1,4 +1,4 @@
-"""Command line: hwkit <group> <command>. Run "hwkit -h"."""
+"""CLI entry point: hwkit <group> <command> (run 'hwkit -h' for usage)."""
 
 import argparse
 import datetime

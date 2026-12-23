@@ -1,7 +1,7 @@
-"""Inlaid multi-material labels on a flat face that prints on the build plate.
+"""Inlaid multi-material labels for a flat face printed on the build plate.
 
-Rules: every stroke >= 2 nozzle diameters, every gap (counters, letter spacing) >= min_gap.
-check_label() tests this with a morphological opening and the Hausdorff distance.
+Every stroke must be >= 2 nozzle diameters and every gap (counters, letter spacing) >= min_gap.
+check_label() verifies both using morphological opening and Hausdorff distance.
 """
 
 import math
@@ -15,9 +15,9 @@ from shapely.ops import unary_union
 @dataclass(frozen=True)
 class InlayRules:
     nozzle_d: float  # mm
-    depth: float = 0.6  # mm, inlay depth
-    gap_extra: float = 0.3  # mm, added to min_feature for gaps. Narrow islands of body material inside a glyph stay empty.
-    lost_depth_factor: float = 1.5  # removed region may extend this multiple of the opening width. Passes corners down to approx. 30°.
+    depth: float = 0.6  # mm
+    gap_extra: float = 0.3  # mm added to min_feature for gaps so narrow body islands stay solid
+    lost_depth_factor: float = 1.5  # max allowed Hausdorff loss as a multiple of opening width (allows corners down to ~30°)
 
     @property
     def min_feature(self):
@@ -41,7 +41,7 @@ def _cylinder_z(x, y, d, z0, z1):
 
 
 def text(txt, size, x, y, z_top, rules, font):
-    """Text centered at (x, y), from z_top - depth to z_top. Glyph bounding boxes are at least rules.min_gap apart."""
+    """Return text centered at (x, y) from z_top - depth to z_top, with glyph gaps >= rules.min_gap."""
     raw = cq.Workplane("XY").workplane(offset=z_top - rules.depth).text(txt, size, rules.depth, fontPath=font, halign="center", valign="center")
     glyphs = []  # solids with overlapping x ranges belong to one glyph
     for solid in sorted(raw.solids().vals(), key=lambda s: s.BoundingBox().xmin):
@@ -96,7 +96,7 @@ def fit_inside(solid, bounds):
 
 
 def top_outline(solid):
-    """Outline of a label in its top plane, as a shapely geometry."""
+    """Return the top-face outline of a label as a Shapely geometry."""
     tris = []
     for f in solid.faces(">Z").vals():
         v, t = f.tessellate(0.01, 0.1)
@@ -105,14 +105,14 @@ def top_outline(solid):
 
 
 def lost_depth(geom, width):
-    """Largest distance from a point of geom to geom after a morphological opening with this width. inf if nothing remains."""
+    """Return the Hausdorff distance lost by a morphological opening of the given width (inf if empty)."""
     r = width / 2 * 0.98
     opened = geom.buffer(-r).buffer(r)
     return math.inf if opened.is_empty else geom.hausdorff_distance(opened)
 
 
 def check_label(name, solid, rules, bounds):
-    """Raise ValueError if a stroke < min_feature, a gap < min_gap, or the label is outside bounds = (x0, x1, y0, y1). Returns the measured values."""
+    """Validate stroke width, gap width, and bounds = (x0, x1, y0, y1), raising ValueError on failure."""
     geom = top_outline(solid)
     stroke = lost_depth(geom, rules.min_feature)
     gaps = geom.buffer(2 * rules.min_gap).difference(geom)  # band around the label: counters and letter spacing

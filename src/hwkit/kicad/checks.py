@@ -1,6 +1,6 @@
-"""Checks of a KiCad project: title blocks, board outline, zone fill, BOM fields.
+"""KiCad project checks: title blocks, board outline, copper zone fill, and BOM fields.
 
-Each check returns (lines, issues). Lines starting with "NOTE:" are recommendations, not issues.
+Each check returns (lines, issues). Lines starting with "NOTE:" are informational recommendations.
 """
 
 import math
@@ -19,7 +19,7 @@ def title_block(root):
 
 
 def check_title_blocks(blocks, id_pattern=None):
-    """blocks: {file name: title block dict}. Fields filled, version Major.Minor, ISO date, title starts with the project identifier (regular expression id_pattern), all files equal."""
+    """Verify all title blocks are filled, match Major.Minor rev and ISO date, match id_pattern, and agree across files."""
     lines, issues = [], []
     first = next(iter(blocks.values()))
     lines.append(f"title block ({len(blocks)} files): " + ", ".join(f"{k}={first[k]!r}" for k in TITLE_KEYS))
@@ -102,7 +102,7 @@ def _net(node, names):
 
 
 def check_board(root):
-    """Outline present, all copper zones filled (an unfilled zone gives Gerbers without the zone copper)."""
+    """Check that the board has an Edge.Cuts outline and all non-keepout copper zones are filled."""
     lines, issues = [], []
 
     outline = Outline(root)
@@ -125,7 +125,7 @@ OPTIONAL_ROLES = {"order_qty", "notes", "lcsc"}
 
 
 def check_bom(rows, fields):
-    """rows: BOM rows (dict, keys = field labels). fields: {role: field name}. All roles must have a value, except OPTIONAL_ROLES."""
+    """Validate BOM rows against required field roles (all roles in fields except OPTIONAL_ROLES)."""
     lines, issues = [f"BOM: {len(rows)} line(s), {sum(int(r['Qty']) for r in rows)} part(s)"], []
     domains = {"digikey": "digikey.", "mouser": "mouser."}
     for r in rows:

@@ -1,35 +1,35 @@
 ---
 name: enclosure-design
-description: Design a 3D-printed enclosure for a KiCad PCB in CadQuery (snap fit, connector cut-outs, standoffs, inlaid labels) and check the fit against the KiCad STEP. Use when a PCB project needs a case.
+description: Design a 3D-printed CadQuery enclosure for a KiCad PCB (snap fits, connector cut-outs, standoffs, inlaid labels) and verify fit against the KiCad STEP export. Use when designing a case for a PCB.
 ---
 
 # Enclosure design
 
-Toolkit: `github.com/thomabir/agent-tooklit`, local `~/code/agent-toolkit` (package `hwkit`).
+Uses `hwkit` from `~/code/agent-toolkit` (`github.com/thomabir/agent-tooklit`).
 
 ## Inputs
-- PCB STEP and GLB: `kicad-cli pcb export step|glb --subst-models --force -o <file> <board>.kicad_pcb` (path in `lab/profile.toml`).
-- Component positions and heights: read them from the STEP (bounding boxes, cylinder axes), not only from the README.
+- Export the PCB as STEP and GLB using `kicad-cli` (path in `lab/profile.toml`):
+  `kicad-cli pcb export step|glb --subst-models --force -o <file> <board>.kicad_pcb`
+- Measure component positions and heights directly from the STEP geometry (bounding boxes, cylinder axes) rather than relying only on the README.
 
-## Frame
-- Case frame = KiCad STEP frame rotated 180° about z: x right seen from the front, y to the rear, z up from the PCB top. The KiCad top view is mirrored relative to this frame.
-- `hwkit.fit.kicad_rotated_frame(pcb_w, pcb_t)`.
+## Coordinate frame
+- The case frame rotates the KiCad STEP frame 180° around Z: +X right from the front, +Y toward the rear, +Z up from the PCB top. Note that KiCad's top view is mirrored relative to this frame.
+- Use `hwkit.fit.kicad_rotated_frame(pcb_w, pcb_t)`.
 
-## Design rules (from the reference)
-- Split at a connector axis; connector holes split between base and lid; PCB drops in vertically.
-- Lap joint: lid skirt outside, base lip inside, 0.15 mm lateral clearance.
-- Standoffs with locating pins in the base, hold-down posts in the lid.
-- Cantilever snap hooks on the lid into base windows; bending strain ≤ approx. 1.3 % (`1.5 t y / L²`). Vertical arms print with layers across the bend.
-- Preloaded hooks for a case without play: 45° retention face, window top below the contact line, so that each seated arm stays bent inwards (reference: 0.5 mm with the lid on the seam, ≥ 0.2 mm with the lid on the PCB). The 45° face pulls the lid down onto the PCB. The lid comes off with a firm pull.
-- Lid posts end on the first lid layer boundary at or below the PCB top: the lid sits on the PCB and clamps it onto the standoffs.
-- 90° hooks (release through the windows only): vertical latch clearance ≥ 2 × layer height. This clearance is play of the lid and of the PCB.
-- Put the latch surfaces and the lid stop surfaces on layer boundaries, measured from the plate face of their part.
-- Before the full print: test print of one hook and its window.
-- Collars behind panel connectors take the plug force.
-- Labels on the face that prints on the plate (see bambu-print-prep).
+## Design guidelines
+- Split the case along a connector axis so connector cut-outs split cleanly between base and lid and the PCB drops in vertically.
+- Use a lap joint (lid skirt outside, base lip inside) with 0.15 mm lateral clearance.
+- Support the PCB on base standoffs with locating pins, clamped from above by lid hold-down posts.
+- Put cantilever snap hooks on the lid engaging windows in the base, keeping bending strain ≤ ~1.3% (`1.5 * t * y / L²`). Remember vertical arms print with layers running across the bend.
+- For a rattle-free case, use preloaded 45° hooks: place the window top below the contact line so seated arms stay deflected inward (~0.5 mm at the seam, ≥ 0.2 mm on the PCB). The 45° face pulls the lid down onto the PCB while still allowing release with a firm pull.
+- End lid hold-down posts on the first layer boundary at or below the PCB top so the lid clamps the board against the standoffs.
+- For 90° hooks (released through the windows only), allow vertical latch clearance ≥ 2 × layer height (note: this clearance introduces lid/PCB play).
+- Align latch and lid-stop surfaces to layer boundaries measured from each part's print-bed face.
+- Add backing collars behind panel connectors to absorb insertion force.
+- Place inlaid labels on the face that prints on the build plate (see `bambu-print-prep`).
+- Test-print a single snap hook and its window before printing the full enclosure.
 
-## Verify
-- `hwkit.fit.report(base, lid, pcb, flexing=hook_arms, latches=hooks_90deg, latch_margin=2 * layer_height)`: no interference except "expected" at flexing features.
-- Preloaded hooks: lid in its seat (on the PCB), `hwkit.fit.report(base, lid, pcb, flexing=hook_arms, preloaded=hook_arms)`. Check the preload range in the generator and stop on `ValueError`.
-- Render: see exploded-render.
-- Print preparation: see bambu-print-prep.
+## Verification
+- Run `hwkit.fit.report(base, lid, pcb, flexing=hook_arms, latches=hooks_90deg, latch_margin=2 * layer_height)` and confirm no unexpected interferences.
+- For preloaded hooks, seat the lid on the PCB and run `hwkit.fit.report(base, lid, pcb, flexing=hook_arms, preloaded=hook_arms)`. Assert the preload range in the generator script and raise `ValueError` if out of bounds.
+- Generate exploded assembly renders (see `exploded-render`) and prepare the print project (see `bambu-print-prep`).

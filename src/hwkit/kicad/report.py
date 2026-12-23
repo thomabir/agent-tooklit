@@ -1,4 +1,4 @@
-"""README blocks from a KiCad project: version with release files, BOM with prices, part count."""
+"""Generate README Markdown blocks from a KiCad project: version/files table, priced BOM, and part counts."""
 
 from urllib.parse import quote
 
@@ -9,12 +9,12 @@ from .export import merge_by_part
 
 
 def release_files(name, rev):
-    """(label, path relative to the outputs folder) of the files that a reader of the README opens."""
+    """Return (label, relative_path) tuples for the release deliverables linked from the README."""
     return [("Schematic", f"docs/{name}-schematic.pdf"), ("Board", f"docs/{name}-board.pdf"), ("Gerbers", f"manufacturing/{name}-v{rev}-gerbers.zip"), ("iBOM", f"bom/{name}-ibom.html")]
 
 
 def version_block(pcb_root, name, outputs):
-    """Version, date and links to the release files. outputs: outputs folder relative to the README, as a URL path."""
+    """Render the README version/date/files table. `outputs` is the outputs directory path relative to the README."""
     tb = title_block(pcb_root)
     links = " ".join(f"[{label}]({quote(f'{outputs}/{path}')})" for label, path in release_files(name, tb["rev"]))
     return table(["Version", "Date", "Files"], [[tb["rev"], tb["date"], links]])
@@ -51,7 +51,7 @@ def _link(text, url):
 
 
 def bom_block(rows, fields, prices, boards, pcb_root):
-    """BOM table (DNP lines left out, same parts merged), price per board at 1 and at boards boards, part count."""
+    """Render the README BOM table (excluding DNP, merged by part) with per-board pricing and SMD/THT counts."""
     rows = merge_by_part(rows, fields)
     f = fields
     out_rows, total_1, total_n, missing, sources, currencies = [], 0.0, 0.0, [], set(), set()

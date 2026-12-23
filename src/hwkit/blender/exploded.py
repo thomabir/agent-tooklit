@@ -1,7 +1,6 @@
-"""Blender script: exploded views of STL parts and a KiCad GLB. Run by hwkit.render.exploded(); config JSON path after "--".
+"""Headless Blender script to render exploded views of STL parts and a KiCad GLB.
 
-Config keys: out_dir, name, parts [{stl, rgba, z}], glb {path, matrix (4x4, rows)}, views {name: [dx, dy, dz]}, resolution [w, h], samples.
-Output: <out_dir>/<name>-<view>.png and <out_dir>/<name>.png (views side by side).
+Invoked by hwkit.render.exploded() with the JSON config path after "--".
 """
 
 import json
@@ -98,7 +97,7 @@ def camera_for(objects, direction):
 
 
 def content_columns(pixels, margin):
-    """Columns of an image that differ from the background (median of the border pixels; render noise is below the threshold), with a margin on each side."""
+    """Crop an image horizontally to columns that differ from the median border color, keeping a margin."""
     import numpy as np
 
     border = np.concatenate([pixels[0], pixels[-1], pixels[:, 0], pixels[:, -1]])

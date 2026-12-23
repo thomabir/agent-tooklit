@@ -1,6 +1,6 @@
-"""Example: plate with an inlaid label -> Bambu project -> slice verification.
+"""Example: build a plate with an inlaid label, package a Bambu 3MF project, and verify the slice.
 
-Run in the toolkit folder:
+Run from the repo root:
   uv run hwkit bambu flatten --out build/example/profiles
   uv run hwkit bambu template --profiles build/example/profiles --out build/example/bambu-project-settings.json --work build/example/template
   uv run python examples/inlay_lid.py
@@ -29,7 +29,7 @@ plate = plate.cut(label)
 
 
 def flip(shape):
-    """Print orientation: label face on the build plate."""
+    """Flip the part into print orientation with the label face on the build plate."""
     return shape.rotate((0, 0, 0), (1, 0, 0), 180).translate((0, 0, TOP))
 
 

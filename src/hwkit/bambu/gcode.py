@@ -1,9 +1,7 @@
-"""Analysis of the first layers of a Bambu G-code file.
+"""Analyze the first layers of a Bambu Studio G-code file.
 
-- G2/G3 arcs are interpolated.
-- Filament change: "M620 S<n>A" (n from 0; 255 = unload). T1000 and T1100 are toolhead commands.
-- Prime tower and skirt are excluded; with several objects, the analysis is restricted to the object region before the alignment.
-- A result is "slice verified", not a print result.
+Interpolates G2/G3 arcs, tracks filament changes via M620 S<n>A (ignoring T1000/T1100 toolhead commands),
+and excludes prime tower and skirt extrusions.
 """
 
 import math
@@ -33,7 +31,7 @@ def _arc(x, y, nx, ny, i, j, ccw):
 
 
 def read_paths(gcode, n_layers):
-    """Extrusions of the first n_layers: list of layers, each a list of (points, line width, filament number from 1, feature)."""
+    """Return per-layer extrusion paths for the first n_layers as (points, line_width, filament_1based, feature)."""
     layers = []
     x = y = 0.0
     width, feature, filament = 0.6, "", 1
@@ -65,7 +63,7 @@ def read_paths(gcode, n_layers):
 
 
 def max_feed_rates(gcode, n_layers):
-    """(largest extrusion feed rate in mm/s, largest M201 X/Y machine acceleration limit in mm/s² at an extrusion) on each of the first n_layers. Prime tower and skirt are excluded."""
+    """Return (max_feed_rates_mm_s, max_m201_accel_mm_s2) per layer for the first n_layers, excluding tower and skirt."""
     rates, limits = [], []
     feature, feed, limit = "", 0.0, math.inf
     for line in Path(gcode).read_text().splitlines():
@@ -94,7 +92,7 @@ def max_feed_rates(gcode, n_layers):
 
 
 def filament_sequence(gcode, n_events=7):
-    """First filament changes and layer changes, as a list of "F<n>" and "|"."""
+    """Return the first n_events filament ('F<n>') and layer-change ('|') events in order."""
     events = []
     for line in Path(gcode).read_text().splitlines(keepends=True):
         if line.startswith("; CHANGE_LAYER"):
@@ -122,7 +120,7 @@ def mesh_section(mesh, z):
 
 
 def coverage(gcode, labels_stl, body_stl, region=None, layers=2, first_layer_height=0.3, layer_height=0.3, edge_exclusion=0.5, gap_width=0.2, png=None):
-    """Per layer: label area per filament, uncovered top area, gaps wider than gap_width. Meshes in print orientation, aligned by the layer-1 bounding-box center in region."""
+    """Compute per-layer label coverage, uncovered area, and gaps wider than gap_width against reference STLs."""
     import trimesh
 
     labels_mesh, body_mesh = trimesh.load(labels_stl), trimesh.load(body_stl)

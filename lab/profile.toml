@@ -1,4 +1,5 @@
-# Lab equipment and defaults. Read by hwkit.lab.load(). Override the file with the environment variable HWKIT_LAB.
+# Local lab equipment and defaults, loaded by hwkit.lab.load().
+# Override the path with the HWKIT_LAB environment variable.
 
 [tools]
 bambu_studio = "/Applications/BambuStudio.app/Contents/MacOS/BambuStudio"
@@ -11,12 +12,13 @@ label_font = "/System/Library/Fonts/Supplemental/Arial Black.ttf"
 
 [kicad]
 author = "Thomas Birbacher"
-company = "ETH Zürich"  # title block field "company"
-signature = "ThoBir ETHZ"  # author and company, short form for the silkscreen
-id_pattern = "^[A-Z]{3}-\\d{4} "  # project identifier at the start of the title, example "PRJ-0123 "
+company = "ETH Zürich"          # title block "company" field
+signature = "ThoBir ETHZ"       # short author/company string for silkscreen
+id_pattern = "^[A-Z]{3}-\\d{4} "  # project ID prefix in the title, e.g. "PRJ-0123 "
 
-# Symbol field names. Roles: manufacturer, mpn, datasheet (link), digikey (link), digikey_pn (DigiKey part number, the only part number in the DigiKey order file), mouser (link), mouser_pn (Mouser part number, the only part number in the Mouser order file).
-# Optional roles (hwkit.kicad.checks.OPTIONAL_ROLES): order_qty (see hwkit.kicad.export.order_quantity), notes (shown in the README BOM), lcsc (LCSC part number, set by the LCSC import).
+# KiCad symbol field names mapped to logical roles.
+# Required: manufacturer, mpn, datasheet, digikey, digikey_pn, mouser, mouser_pn.
+# Optional (see hwkit.kicad.checks.OPTIONAL_ROLES): order_qty, notes, lcsc.
 [kicad.fields]
 manufacturer = "Manufacturer"
 mpn = "MPN"
@@ -29,14 +31,14 @@ order_qty = "Order Qty"
 notes = "Notes"
 lcsc = "LCSC Part"
 
-# Distributor API locale (hwkit.distributors). Credentials: ~/.config/hwkit/credentials.toml.
+# Distributor API locale (hwkit.distributors). Credentials live in ~/.config/hwkit/credentials.toml.
 [distributors.digikey]
 site = "CH"
 language = "en"
 currency = "CHF"
 
 [distributors.mouser]
-currency = "CHF"  # currency of the Mouser account; the Search API has no currency parameter
+currency = "CHF"  # Mouser Search API has no currency parameter; matches the account currency
 
 [printer]
 bambu_machine = "Bambu Lab X1 Carbon 0.6 nozzle"
@@ -46,12 +48,12 @@ plate_center = [128.0, 128.0]  # mm
 [process]
 bambu_process = "0.30mm Standard @BBL X1C 0.6 nozzle"
 
-# Project settings that differ from the system presets. Preset keys are also entered in different_settings_to_system.
+# Project-level overrides on top of the system presets (also added to different_settings_to_system).
 [process.choices]
-sparse_infill_pattern = "gyroid"  # functional parts
-curr_bed_type = "Textured PEI Plate"  # sets the bed temperature
+sparse_infill_pattern = "gyroid"        # functional parts
+curr_bed_type = "Textured PEI Plate"    # determines bed temperature
 
-# Filament 1, 2, ... in this order.
+# Filaments in slot order (1, 2, ...).
 [[filaments]]
 role = "body"
 bambu = "Bambu PLA Tough+ @BBL X1C 0.6 nozzle"
@@ -63,5 +65,5 @@ bambu = "Bambu PLA Basic @BBL X1C 0.6 nozzle"
 colour = "#FFFFFF"
 
 [flush]
-volumes = [[0, 600], [200, 0]]  # mm3, row = from filament, column = to filament
+volumes = [[0, 600], [200, 0]]  # mm3, [from_filament][to_filament]
 vector_entry = "140"

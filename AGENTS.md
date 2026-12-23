@@ -1,26 +1,26 @@
 # AGENTS.md
 
-Entry point for any coding agent. Claude Code reads `CLAUDE.md`, which refers here.
+Entry point for coding agents. `CLAUDE.md` delegates here.
 
-## Use in a hardware project
-- Read the skill for the task before you start: `skills/<name>/SKILL.md`.
-  - `kicad-project`: KiCad project workflow: template, checks, outputs, README, parts, release.
-  - `enclosure-design`: case for a KiCad PCB.
-  - `bambu-print-prep`: Bambu Studio print project, inlaid labels, slice verification.
-  - `exploded-render`: Blender exploded views.
-  - `partsbox`: PartsBox stock, project BOM, API key and MCP setup.
-  - `retro`: move findings of a finished project into this toolkit and the project files.
-- Design principles: `lessons.md`. Older and removed lessons: `lessons-archive.md`.
-- Equipment and defaults: `lab/profile.toml` (`hwkit lab show`).
-- Process rules for PCB manufacturers: `src/hwkit/fab/*.kicad_dru`.
-- Code: package `hwkit`, command line `hwkit -h`.
+## Using this toolkit in a hardware project
+- Read the relevant skill in `skills/<name>/SKILL.md` before starting:
+  - `kicad-project`: KiCad workflow (template, checks, outputs, README, parts, release).
+  - `enclosure-design`: 3D-printed enclosure for a KiCad PCB.
+  - `bambu-print-prep`: Bambu Studio 3MF print project, inlaid labels, and slice verification.
+  - `exploded-render`: Blender exploded assembly views.
+  - `partsbox`: PartsBox inventory checks, project BOMs, and API setup.
+  - `retro`: Capture findings from a finished project into this toolkit.
+- General design principles live in `lessons.md` (older/removed ones in `lessons-archive.md`).
+- Local equipment and defaults live in `lab/profile.toml` (`hwkit lab show`).
+- PCB fab process rules live in `src/hwkit/fab/*.kicad_dru`.
+- CLI and Python library: `hwkit` (`hwkit -h`).
 
-## Rules for changes to this toolkit
-- Concise wording. Every line must carry information.
-- Knowledge goes into code first (fix the tool, add a check or a helper), then skills, then `lessons.md`.
-- A check is code only if it is deterministic and always valid. A recommendation that the user can decide against goes into a skill.
-- `lessons.md`: general design principles, one bullet each, at most 100 (`hwkit lessons check lessons.md`, also a test). No tool workarounds, no project items. Removed entries go to `lessons-archive.md`.
-- Lab-specific values only in `lab/profile.toml`.
-- Command output: a summary line, then `ISSUE:` and `NOTE:` lines only. Full reports go to files.
-- Before a commit: `uvx ruff check`, `uvx ruff format`, `uv run --group dev pytest`. Release: update the version in `pyproject.toml`, `src/hwkit/__init__.py`, `.claude-plugin/plugin.json`; tag `vX.Y.Z`; push with tags.
-- Projects pin a tag. Record behaviour changes in the tag message.
+## Contributing to this toolkit
+- Keep writing concise, clear, and human-readable.
+- Put knowledge in code first (fix the tool, add a check or helper), then in skills, then in `lessons.md`.
+- Only turn a rule into a code check if it is deterministic and always holds. Put optional recommendations in a skill instead.
+- `lessons.md` holds general design principles — one bullet per entry, max 100 (`hwkit lessons check lessons.md`, enforced by tests). No tool workarounds or project-specific notes. Move removed entries to `lessons-archive.md`.
+- Keep lab-specific paths and defaults in `lab/profile.toml`.
+- CLI output format: a brief summary followed by `ISSUE:` and `NOTE:` lines only. Write detailed reports to files.
+- Before committing, run `uvx ruff check`, `uvx ruff format`, and `uv run --group dev pytest`.
+- For releases: bump the version in `pyproject.toml` and `src/hwkit/__init__.py`, tag `vX.Y.Z` with behaviour changes in the tag message, and push with tags. Projects pin a tag.

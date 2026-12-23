@@ -1,6 +1,6 @@
-"""PartsBox API (https://partsbox.com/api.html): stock of the BOM parts, and a project with the BOM.
+"""PartsBox API client (https://partsbox.com/api.html) for BOM stock checks and project syncing.
 
-API key: environment variable PARTSBOX_API_KEY, else the line PARTSBOX_API_KEY=... in ~/.partsbox/.env. The key is never printed.
+Reads the API key from PARTSBOX_API_KEY or ~/.partsbox/.env (never prints it).
 """
 
 import json
@@ -50,12 +50,12 @@ class Client:
         return self.call("part/all")
 
     def on_hand(self, part_id):
-        """On-hand quantity: sum of the storage sources without a status (part/storage; the stock history is not a stock count)."""
+        """Return on-hand quantity by summing active storage sources (excluding ordered/status entries)."""
         return sum(s.get("source/quantity", 0) for s in self.call("part/storage", **{"part/id": part_id}) or [] if not s.get("source/status"))
 
 
 def value_number(text):
-    """Numeric values with SI prefixes in a text, in base units. "4k7" = 4700, "100nF" = 1e-7, "10 kΩ" = 1e4."""
+    """Extract numeric values with SI prefixes in base units (e.g. '4k7' -> 4700, '100nF' -> 1e-7)."""
     found = []
     for m in _VALUE.finditer(text):
         mantissa, prefix, tail = m.groups()
@@ -72,7 +72,7 @@ def package(text):
 
 
 def project_name(title, rev, path):
-    """PartsBox project name '<project number> <title> v<rev>'. The project number is the number at the start of the nearest folder name above path ("12.003 Name" or "12.003_Name"); without it: '<title> v<rev>'."""
+    """Build a PartsBox project name '<project number> <title> v<rev>' using the leading number from the nearest parent folder, if any."""
     for folder in Path(path).resolve().parents:
         m = _PROJECT_NUMBER.match(folder.name)
         if m:
@@ -85,7 +85,7 @@ def _same(a, b):
 
 
 def candidates(row, fields, parts):
-    """Stock parts with the same chip size and the same value as a BOM line. Heuristic list for a human or agent decision."""
+    """Return stock parts matching a BOM row's chip size and value as substitution candidates."""
     pkg = package(row.get("Footprint", ""))
     values = value_number(row.get("Value", ""))
     if not pkg or not values:
@@ -99,7 +99,7 @@ def candidates(row, fields, parts):
 
 
 def stock_report(client, rows, fields, boards):
-    """rows: BOM rows without DNP lines (merged by part). Returns (lines, notes, stock); stock: {MPN: on-hand quantity} of the exact MPN matches."""
+    """Check PartsBox stock for merged non-DNP BOM rows. Returns (lines, notes, {MPN: on_hand})."""
     parts = client.parts()
     by_mpn = {}
     for p in parts:
@@ -133,7 +133,7 @@ def stock_report(client, rows, fields, boards):
 
 
 def entries(rows, fields, parts):
-    """Project entries: stock part by MPN, else a named entry (MPN, manufacturer and value in the comments)."""
+    """Build PartsBox project entries, linking stocked parts by MPN and creating named entries for the rest."""
     by_mpn = {p["part/mpn"].strip().upper(): p for p in parts if p.get("part/mpn")}
     out = []
     for i, r in enumerate(rows):
@@ -150,9 +150,9 @@ def entries(rows, fields, parts):
 
 
 def sync_project(client, name, rows, fields):
-    """Create the project, or replace all entries of the project with this name. Returns (project id, created).
+    """Create a PartsBox project or replace all entries if it already exists. Returns (project_id, created).
 
-    project/create needs project/description (the API reference marks it as optional); a new project gets an empty description.
+    Passes an empty project/description because project/create requires it despite the API docs marking it optional.
     """
     new = entries(rows, fields, client.parts())
     existing = [p for p in client.call("project/all") or [] if p.get("project/name") == name]

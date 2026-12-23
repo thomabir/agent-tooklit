@@ -1,1 +1,1 @@
-"""KiCad project: checks (title block, board, BOM fields, ERC, DRC) and outputs (PDFs, manufacturing files, BOM, order files)."""
+"""KiCad project checks (title blocks, board, BOM fields, ERC/DRC) and exports (PDFs, Gerbers, BOM, order files)."""

@@ -1,4 +1,4 @@
-"""Set symbol fields in a .kicad_sch file by text edits. The file keeps its KiCad formatting, so the diff shows only the changed fields."""
+"""Edit symbol properties directly in .kicad_sch files while preserving KiCad formatting for clean diffs."""
 
 import re
 
@@ -85,10 +85,12 @@ def placed(text):
 
 
 def set_fields(text, match, values, after, replace=False):
-    """Set fields in all placed symbols for which match(properties as {name: value}) is true.
-    values: {field name: value}. A missing or empty field (see is_empty) gets the value. A field with a different value is changed only if replace is true, else it is a conflict.
-    A missing field is added as a copy of the field 'after' (same position, hidden state, font) with the new name and value.
-    Returns (new text, number of changed fields, conflicts as (field name, old value, new value))."""
+    """Set symbol properties for all placed symbols matching match(props).
+
+    Empty or missing fields get the new value (missing fields clone formatting from `after`).
+    Existing differing values are reported as conflicts unless replace=True.
+    Returns (updated_text, change_count, conflicts).
+    """
     edits, conflicts = [], []
     for span in symbols(text):
         props = properties(text, span)
